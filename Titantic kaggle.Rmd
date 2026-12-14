@@ -1,0 +1,574 @@
+---
+title: "Titanic Kaggle Competition"
+author: "Kaily Rosal"
+date: "2024-12-12"
+output: html_document
+---
+
+
+```{r, echo=FALSE}
+#### Titanic Dataset
+
+#The variables: 
+
+#Survived:	0 = No, 1 = Yes
+
+#pclass:	Ticket class:	1 = 1st, 2 = 2nd, 3 = 3rd
+
+#sex:	Sex (male or female)
+
+#Age:	Age in years
+
+#sibsp:	# of siblings / spouses aboard the Titanic	
+
+#parch:	# of parents / children aboard the Titanic	(parch=0 if nanny)
+
+#ticket:	Ticket number	
+
+#fare:	Passenger fare
+
+#cabin:	Cabin number
+
+#embarked:	Port of Embarkation	C = Cherbourg, Q = Queenstown, S = Southampton
+```
+
+
+
+#### Data Prep:
+
+
+
+When I looked over the summary of the training set, I found missing values for age. Since there is a significant amount of missing values, I decided it would be wasteful to drop those rows. Upon further exploration on the dataset, I found that I could roughly estimate what the age a the passenger by their name. I will impute the missing values based on the honorific of the passenger. I collected the Age mean values for the 5 groups. 
+
+
+#### Summary of training set before data manipulation
+
+```{r, warning=FALSE, message=FALSE}
+data.train <- read.csv("train.csv")
+summary(data.train) #there are NAs in age column
+library(tidyverse)
+train <- data.train %>% na.omit() #the NAs are removed
+```
+
+#### The Honorifics that have NAs
+
+```{r, warning=FALSE, message=FALSE}
+data.train %>% mutate(Honorific = str_extract(Name, "[A-z]+\\.")) %>% group_by(Honorific) %>% summarize(NAs = sum(is.na(Age))) %>% filter(NAs > 0) 
+
+newdata <- data.train %>% mutate(Honorific = str_extract(Name, "[A-z]+\\.")) #For imputation
+
+#Here I found which honorifics have missing values: 
+#Now I will examine the mean and range of each of the 5 honorifics from the modified dataset that has no NAs. 
+
+```
+
+Now I will impute the missing Age values in the training dataset based on the mean values below. 
+
+
+```{r, warning=FALSE, message=FALSE}
+Miss1 <- train %>% filter(grepl("Miss", Name)) %>% summarise(Miss = mean(Age)) #If a name contains "Miss", it is likely to be a young woman or child. There are some older women too but not that many.  
+
+
+Miss2 <- train %>% filter(grepl("Miss", Name)) %>% summarise(Range_Miss = range(Age))
+
+Master1 <- train %>% filter(grepl("Master", Name)) %>% summarise(Master = mean(Age))
+
+Master2 <- train %>% filter(grepl("Master", Name)) %>% summarise(Range_Master = range(Age)) #If a name contains "Master" it is likely to be a child
+
+
+Mr1 <-train %>% filter(grepl("Mr.", Name)) %>% summarise(Mr = mean(Age))
+
+Mrs1 <- train %>% filter(grepl("Mrs.", Name)) %>% summarise(Mrs = mean(Age))
+
+Dr1 <- train %>% filter(grepl("Dr.", Name)) %>% summarise(Dr = mean(Age))
+```
+
+
+#### The mean age values 
+
+Notes:
+
+If a name contains "Miss", it is likely to be a young woman or child. There are some older women too but not that many.
+
+If a name contains "Master" it is likely to be a child
+
+```{r, warning=FALSE, message=FALSE}
+data.frame(Miss1, Master1, Mr1, Mrs1, Dr1)
+```
+
+#### The range age values for Miss and Master
+
+```{r, warning=FALSE, message=FALSE}
+data.frame(Miss2, Master2)
+```
+
+```{r, warning=FALSE, message=FALSE}
+train <- newdata %>% mutate(Age = case_when(
+  Honorific == "Miss." & is.na(Age) ~ 21, Honorific == "Mr." & is.na(Age) ~ 33, Honorific == "Master." & is.na(Age) ~ 4, Honorific == "Mrs." & is.na(Age) ~ 35, Honorific == "Dr." & is.na(Age) ~ 39, TRUE ~ Age)) 
+
+train <-  train[train$Embarked != "",] #I removed Embarked missing values
+```
+
+
+
+
+
+
+#### Summary of the test set before data manipulation
+
+The testing set does not have survival data. Again age has missing values and there is also one NA in the Fare column. I will impute the missing values.
+
+
+```{r, warning=FALSE, message=FALSE}
+data.test <- read.csv("test.csv")
+summary(data.test)
+test <- data.test %>% na.omit() 
+```
+
+#### The Honorifics that have NAs
+
+Now I will impute the missing Age values in the test dataset based on the mean values below. I will also find the mean value of fare according to the honorific. 
+
+```{r, warning=FALSE, message=FALSE}
+data.test %>% mutate(Honorific = str_extract(Name, "[A-z]+\\.")) %>% group_by(Honorific) %>% summarize(NAs = sum(is.na(Age))) %>% filter(NAs > 0) 
+
+#Master, Miss, Mr, Mrs, and Ms have missing values 
+```
+
+
+Notes: 
+
+there is only 1 Ms. in the test dataset and it has the missing value (NA). 
+
+In the training set there is one entry with Ms. and they are 28 years old so that is an idea of how old the subject on the testing set is. 
+
+```{r, warning=FALSE, message=FALSE}
+Miss3 <- test %>% filter(grepl("Miss", Name)) %>% summarise(Mean_Age_Miss = mean(Age)) #If a name contains "Miss", it is likely to be a young woman or child. There are some older women too but not that many.  
+
+Master3 <- test %>% filter(grepl("Master", Name)) %>% summarise(Mean_Age_Master = mean(Age)) #If a name contains "Master" it is likely to be a child
+
+
+Mr3 <- test %>% filter(grepl("Mr.", Name)) %>% summarise(Mean_Age_Mr = mean(Age))
+
+Mrs3 <- test %>% filter(grepl("Mrs.", Name)) %>% summarise(Mean_Age_Mrs = mean(Age))
+
+Ms3 <- test %>% filter(grepl("Ms.", Name)) %>% summarise(Mean_Age_Ms = mean(Age)) #there is only 1 Ms. in the test dataset and it has the missing value 
+
+#The question is how to impute it. 
+
+#train %>% filter(grepl("Ms.", Name)) #in the training set there is one entry with Ms. and they are 28 years old so that is an idea of how old the subject on the testing set is. 
+```
+
+#### The mean age values
+
+```{r, warning=FALSE, message=FALSE}
+data.frame(Miss3, Master3, Mr3, Mr3, Ms3)
+```
+
+
+```{r, warning=FALSE, message=FALSE}
+#I found that there is a missing value in the Fare column. I will impute the mean fare value based on the honorific  to that passenger
+
+newdata <- data.test %>% mutate(Honorific = str_extract(Name, "[A-z]+\\.")) 
+
+test <- newdata %>% mutate(Age = case_when(
+  Honorific == "Miss." & is.na(Age) ~ 21, Honorific == "Master." & is.na(Age) ~ 7, Honorific == "Mr." & is.na(Age) ~ 33, Honorific == "Mrs." & is.na(Age) ~ 38, Honorific == "Ms." & is.na(Age) ~ 28, TRUE ~ Age))
+```
+
+#### The passenger with the NA fare value
+
+The honorific is Mr.
+
+```{r, warning=FALSE, message=FALSE}
+#There is one NA in Fare. 
+
+test %>% filter(is.na(Fare)) 
+```
+
+#### The mean value of Fare based on the honorific: Mr. 
+
+```{r, warning=FALSE, message=FALSE}
+test %>% filter(Pclass == 3 , Sex == "male", Embarked == "S", SibSp == 0, Parch==0, Honorific == "Mr.") %>% na.omit() %>% summarize(Mean_Fare = mean(Fare)) #the mean fare for passengers that have similar characteristics 
+
+
+```
+
+
+```{r, warning=FALSE, message=FALSE}
+test <- test %>% mutate(Fare = case_when(is.na(Fare) ~ 9, TRUE ~ Fare))
+
+```
+
+
+
+```{r, warning=FALSE, message=FALSE}
+#This for cross validation on the models
+set.seed(1)
+train1 <- sample(1:nrow(train), nrow(train)/3)
+test1 <- train[-train1,]
+```
+
+
+#### Logistic regression model 
+
+Only Pclass, Sex, Age, and SibSp are significant in the full logistic regression model
+
+```{r, warning=FALSE, message=FALSE}
+glm1 <- glm(Survived ~Pclass + Sex + Age + SibSp + Parch + Embarked + Fare, family = "binomial", data = train)
+summary(glm1)
+```
+
+
+
+#### Best subset selection
+
+I will perform best subset selection to find which predictors are important 
+
+##### Forward selection: 
+
+5 predictors are significant: Pclass, Sex, Age, SibSp, Embarked are significant 
+
+```{r, warning=FALSE, message=FALSE}
+library(leaps)
+regfit.fwd = regsubsets(Survived ~Pclass + Sex + Age + SibSp + Parch + Embarked + Fare, data = train, nvmax=7, method = "forward")
+reg.sum = summary(regfit.fwd)
+model1 <- which.max(reg.sum$adjr2) #5
+model1
+coef(regfit.fwd, model1)
+#Pclass, Sex, Age, SibSp, Embarked are significant 
+```
+
+
+##### Cp: 
+
+5 predictors are significant: Pclass, Sex, Age, SibSp, Embarked are significant 
+
+
+```{r, warning=FALSE, message=FALSE}
+model2 <- which.min(reg.sum$cp) #5
+
+model2
+
+coef(regfit.fwd, model2)
+```
+
+
+##### BIC: 
+
+4 predictors are significant: Pclass, Sex, Age, and SibSp
+
+```{r, warning=FALSE, message=FALSE}
+model3 <- which.min(reg.sum$bic)
+model3 #4
+coef(regfit.fwd, model3) 
+
+```
+
+
+
+
+#### The four variable logistic model summary: 
+
+All predictors are significant 
+
+```{r, warning=FALSE, message=FALSE}
+glm1 <- glm(Survived  ~Pclass + Sex + Age + SibSp, family = "binomial", data = train)
+summary(glm1)
+```
+
+
+
+
+#### The five variable logistic model summary (Table 1 in paper)
+
+All predictors are significant, embarked is slightly significant.
+
+```{r, warning=FALSE, message=FALSE}
+library(faraway)
+glm1 <- glm(Survived  ~Pclass + Sex + Age + SibSp + Embarked, family = "binomial", data = train)
+sumary(glm1)
+```
+
+```{r}
+#Checking for correlation between predictors - predictors are independent 
+
+cortrain <- train %>% dplyr::select(Pclass, Sex, Age, SibSp) %>% mutate(SexB = ifelse(Sex == "male", 0, 1)) %>% dplyr::select(Pclass, SexB, Age, SibSp)
+
+
+cor(cortrain)
+```
+
+
+
+#### Graphs of Significant Predictors found in training set: 
+
+
+```{r, warning=FALSE, message=FALSE, fig.height=1.7, fig.width=2.3}
+library(ggplot2)
+
+
+train %>% group_by(Sex) %>% summarise(Survival = mean(Survived)) %>% ggplot(aes(Sex, Survival)) + geom_bar(stat="identity", fill="royalblue") 
+train %>% group_by(SibSp) %>% summarise(Survival = mean(Survived)) %>% ggplot(aes(SibSp, Survival)) + geom_smooth() 
+train %>% group_by(Age) %>% summarise(Survival = mean(Survived)) %>% ggplot(aes(Age, Survival)) + geom_smooth()
+train %>% group_by(Pclass) %>% summarise(Survival = mean(Survived)) %>% ggplot(aes(Pclass, Survival)) + geom_bar(stat="identity", fill="royalblue") 
+```
+
+```{r, warning=FALSE, message=FALSE, fig.height=2.5, fig.width=3.5}
+
+
+train %>% group_by(Sex,Pclass) %>% summarise(Survival = mean(Survived)) %>% ggplot(aes(Pclass, Survival, fill=Sex)) + geom_bar(position ="stack",stat="identity") 
+train %>% group_by(SibSp, Sex) %>% summarize(Survival = mean(Survived)) %>% ggplot(aes(SibSp, Survival, colour=Sex)) + geom_line() 
+train %>% group_by(Age, Sex) %>% summarize(Survival = mean(Survived)) %>% ggplot(aes(Age, Survival, colour=Sex)) + geom_smooth()
+
+
+```
+
+
+#### LDA
+
+```{r, warning=FALSE, message=FALSE}
+set.seed(1)
+library(MASS)
+lda1 <- lda(Survived  ~Pclass + Sex + Age + SibSp, data=train, family=binomial)
+lda.pred <- predict(lda1, test)
+lda.class <- lda.pred$class
+```
+
+
+#### Cross Validation for LDA
+
+```{r, warning=FALSE, message=FALSE}
+
+set.seed(1)
+lda1 <- lda(Survived  ~Pclass + Sex + Age + SibSp + Parch, data=train[train1,], family=binomial)
+
+lda.pred <- predict(lda1, test1)
+lda.class1 <- lda.pred$class
+table(lda.class1, test1$Survived)
+
+mean(lda.class1!=test1$Survived) 
+```
+
+#### QDA
+
+```{r, warning=FALSE, message=FALSE}
+qda1 <- qda(Survived  ~Pclass + Sex + Age + SibSp, data=train, family=binomial)
+lda.pred <- predict(qda1, test)
+qda.class <- lda.pred$class
+```
+
+
+#### Cross validation for qda model
+
+```{r, warning=FALSE, message=FALSE}
+
+set.seed(1)
+qda1 <- qda(Survived  ~Pclass + Sex + Age + SibSp, data=train[train1,], family=binomial)
+qda.pred <- predict(qda1, test1)
+qda.class1 <- qda.pred$class
+table(qda.class1, test1$Survived)
+mean(qda.class1!=test1$Survived)
+```
+
+#### Naive Bayes 
+
+```{r, warning=FALSE, message=FALSE}
+set.seed(1)
+library(e1071)
+bayes1 = naiveBayes(Survived  ~Pclass + Sex + Age + SibSp, data=train)
+bayes.pred1 <- predict(bayes1, test)
+
+
+```
+
+
+#### Cross validation for naive bayes model
+
+
+```{r, warning=FALSE, message=FALSE}
+set.seed(1)
+bayes1 = naiveBayes(Survived  ~Pclass + Sex + Age + SibSp, data=train[train1,])
+pred1 <- predict(bayes1, test1)
+table(pred1, test1$Survived)
+mean(pred1!=test1$Survived)
+```
+
+
+
+
+#### Support vector machine tuning hyper parameter tuning
+
+
+```{r, warning=FALSE, message=FALSE, echo=FALSE}
+#cost=0.01
+svmfit <- svm(Survived  ~Pclass + Sex + Age + SibSp, data=train,, kernel="radial", cost=0.01, scale=FALSE)
+summary(svmfit)
+```
+
+```{r, warning=FALSE, message=FALSE}
+set.seed(1)
+tune.out = tune(svm, Survived  ~Pclass + Sex + Age + SibSp, data=train, kernel="radial", ranges = list(cost=c(0.001, 0.01, 0.05, 0.1, 0.5)))
+summary(tune.out)
+
+```
+
+```{r, warning=FALSE, message=FALSE}
+set.seed(1)
+train$Survived <- as.factor(train$Survived)
+svmfit <- svm(Survived  ~Pclass + Sex + Age + SibSp, data=train, kernel="radial", cost=0.05, scale=FALSE)
+summary(svmfit)
+svm.pred = predict(svmfit, test)
+```
+
+
+#### Cross validation for svm 
+
+```{r, warning=FALSE, message=FALSE}
+
+set.seed(1)
+svmfit <- svm(Survived  ~Pclass + Sex + Age + SibSp, data=train[train1,], kernel="radial", cost=0.05, scale=FALSE)
+svm.pred1 = predict(svmfit, test1)
+table(svm.pred1, test1$Survived)
+mean(svm.pred1!=test1$Survived)
+```
+
+
+#### random forest with mtry=2
+
+
+```{r, warning=FALSE, message=FALSE}
+
+library(randomForest)
+
+set.seed(1)
+rf.model <- randomForest(Survived  ~Pclass + Sex + Age + SibSp, data=train, mtry=2, importance=TRUE)
+yhat.rf <- predict(rf.model, newdata=test)
+
+```
+
+#### Cross validation for random forest with mtry=2
+
+```{r, warning=FALSE, message=FALSE}
+
+set.seed(1)
+rf.model <- randomForest(Survived  ~Pclass + Sex + Age + SibSp, data=train[train1,], mtry=2, importance=TRUE)
+yhat.rf2 <- predict(rf.model, newdata=test1)
+table(yhat.rf2, test1$Survived)
+
+mean(yhat.rf2!=test1$Survived)
+```
+
+
+
+#### Cross validation for random forest with mtry=3
+
+
+```{r, warning=FALSE, message=FALSE}
+#### Cross validation for random forest with mtry=3
+set.seed(1)
+rf.model <- randomForest(Survived  ~Pclass + Sex + Age + SibSp, data=train[train1,], mtry=3, importance=TRUE)
+yhat.rf3 <- predict(rf.model, newdata=test1)
+table(yhat.rf3, test1$Survived)
+
+mean(yhat.rf3!=test1$Survived)
+```
+
+
+#### bagging
+
+```{r, warning=FALSE, message=FALSE}
+
+set.seed(1)
+bag.model <- randomForest(Survived  ~Pclass + Sex + Age + SibSp, data=train, mtry=4, importance=TRUE)
+yhat.bag <- predict(bag.model, newdata=test)
+
+```
+
+
+#### cross validation for bagging 
+
+```{r, warning=FALSE, message=FALSE}
+ 
+set.seed(1)
+bag.model <- randomForest(Survived  ~Pclass + Sex + Age + SibSp, data=train[train1,], mtry=4, importance=TRUE)
+yhat.bag1 <- predict(bag.model, newdata=test1)
+table(yhat.bag1, test1$Survived)
+
+mean(yhat.bag1!=test1$Survived)
+```
+
+
+
+```{r, warning=FALSE, message=FALSE}
+### comparison of predictions
+ID <- test$PassengerId
+newdata <- data.frame(lda.class, qda.class, bayes.pred1, svm.pred, yhat.bag, yhat.rf)
+```
+
+
+The test errors are not bad for each of the models. The model with the lowest testing error is the random forest model with mtry=2. 
+
+#### The test errors of the prediction models (Table 2 in the paper)
+
+```{r, warning=FALSE, message=FALSE}
+data.frame(lda = mean(lda.class1!=test1$Survived), qda = mean(qda.class1!=test1$Survived), bayes =  mean(pred1!=test1$Survived),  bag = mean(yhat.bag1!=test1$Survived), rf_mtry2 = mean(yhat.rf2!=test1$Survived), rf_mtry3 = mean(yhat.rf3!=test1$Survived), svm = mean(svm.pred1!=test1$Survived))
+```
+
+```{r, warning=FALSE, message=FALSE}
+PassengerId<- test$PassengerId
+Survived <- yhat.bag
+predictions <- data_frame(PassengerId, Survived)
+```
+
+```{r, warning=FALSE, message=FALSE}
+PassengerId<- test$PassengerId
+Survived <-  yhat.rf
+predictions2 <- data_frame(PassengerId, Survived)
+
+```
+
+```{r, warning=FALSE, message=FALSE}
+PassengerId<- test$PassengerId
+Survived <-  svm.pred
+predictions3 <- data_frame(PassengerId, Survived)
+```
+
+```{r, warning=FALSE, message=FALSE}
+PassengerId<- test$PassengerId
+Survived <-  lda.class
+predictions4 <- data_frame(PassengerId, Survived)
+```
+
+
+```{r, warning=FALSE, message=FALSE}
+PassengerId<- test$PassengerId
+Survived <-  qda.class
+predictions5 <- data_frame(PassengerId, Survived)
+```
+
+```{r, warning=FALSE, message=FALSE}
+PassengerId<- test$PassengerId
+Survived <- bayes.pred1
+predictions6 <- data_frame(PassengerId, Survived)
+```
+
+#### The predictions by passenger ID in test set. Kaggle submissions. 
+
+```{r, warning=FALSE, message=FALSE}
+write_csv(predictions, "predictions.csv") #Bagging
+write_csv(predictions2, "predictions2.csv") #RF - mtry=2
+write_csv(predictions3, "predictions3.csv") #SVM
+write_csv(predictions4, "predictions4.csv") #LDA
+write_csv(predictions5, "predictions5.csv") #QDA
+write_csv(predictions6, "predictions6.csv") #Bayes
+```
+
+
+
+
+
+
+
+
+
+
